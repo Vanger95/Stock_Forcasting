@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.DS_Store
+Thumbs.db
+data/
+*.csv
+*.parquet
+*.feather
+.vscode/
+*.h5
+*.hdf5
+*.keras
