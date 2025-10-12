@@ -18,4 +18,5 @@ data/
 !notebooks/images/*.png
 !images/
 !images/*.png
-
+!notebooks/metrics/
+!notebooks/metrics/*.csv
