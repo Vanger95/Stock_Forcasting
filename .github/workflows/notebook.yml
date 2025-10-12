@@ -10,10 +10,13 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      CI: "1"              # shorter data range & skip heavy training in notebook
+      CI: "1"
       SKIP_DL: "1"
       START_DATE: "2023-01-01"
       TICKERS: "AAPL"
+      NOTEBOOK_PATH: "notebooks/stock-lstm-forecast.ipynb"
+      OUTPUT_DIR: "artifacts"
+      OUTPUT_NAME: "stock-lstm-forecast-executed.ipynb"
 
     steps:
       - name: Checkout repo
@@ -40,24 +43,34 @@ jobs:
           ls -la
           ls -la notebooks || true
 
+      - name: Ensure output dir
+        run: |
+          mkdir -p "$OUTPUT_DIR"
+
       - name: Execute notebook with nbconvert
         run: |
           jupyter nbconvert \
             --to notebook \
-            --execute notebooks/stock-lstm-forecast.ipynb \
-            --output stock-lstm-forecast-executed.ipynb \
-            --output-dir notebooks \
+            --execute "$NOTEBOOK_PATH" \
+            --output "$OUTPUT_NAME" \
+            --output-dir "$OUTPUT_DIR" \
             --ExecutePreprocessor.kernel_name=python3 \
             --ExecutePreprocessor.timeout=1800 \
             --ExecutePreprocessor.allow_errors=True
 
       - name: Show tree after run (debug)
         run: |
-          ls -la notebooks || true
+          echo "=== workspace ==="
+          ls -la
+          echo "=== artifacts ==="
+          ls -la "$OUTPUT_DIR" || true
+          echo "=== find executed notebooks ==="
+          find . -name "*executed*.ipynb" -maxdepth 3 -print
 
       - name: Upload executed notebook
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: executed-notebook
-          path: notebooks/stock-lstm-forecast-executed.ipynb
+          path: ${{ env.OUTPUT_DIR }}/*.ipynb
+          if-no-files-found: warn
