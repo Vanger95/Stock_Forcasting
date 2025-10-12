@@ -43,7 +43,7 @@ jobs:
           pip --version
           pip install -r requirements-ci.txt
           python -c "import sys; print('Python:', sys.version)"
-          python -c "import numpy, pandas, sklearn, matplotlib, yfinance; print('OK imports')"
+          python -c "import numpy, pandas, sklearn, matplotlib, yfinance, nbformat, papermill; print('OK imports')"
 
 
       - name: Show tree before run (debug)
@@ -67,6 +67,74 @@ jobs:
       #       echo "Notebook not found at ${NOTEBOOK_PATH} — creating a stub so CI can proceed."
       #       python - <<'PY'
 
+      # - name: Ensure notebook exists (create stub if missing)
+      #   shell: bash
+      #   run: |
+      #     set -e
+      #     mkdir -p notebooks
+      #     if [ -f "${NOTEBOOK_PATH}" ]; then
+      #       echo "Found notebook at ${NOTEBOOK_PATH}"
+      #     else
+      #       echo "Notebook not found at ${NOTEBOOK_PATH} — creating a stub so CI can proceed."
+      #       python - <<'PYCODE'
+      #       import nbformat as nbf, os, sys
+      #       nb = nbf.v4.new_notebook()
+      #       nb.cells = [
+      #           nbf.v4.new_markdown_cell("# CI Stub Notebook"),
+      #           nbf.v4.new_code_cell("import os, sys; print('Hello from CI stub. Python:', sys.version)"),
+      #           nbf.v4.new_code_cell("print('CI:', os.getenv('CI'), 'SKIP_DL:', os.getenv('SKIP_DL'))")
+      #       ]
+      #       os.makedirs("notebooks", exist_ok=True)
+      #       with open("notebooks/stock-lstm-forecast.ipynb", "w", encoding="utf-8") as f:
+      #           nbf.write(nb, f)
+      #       print("Stub notebook written to notebooks/stock-lstm-forecast.ipynb")
+      #       PYCODE
+      #             # Ensure downstream steps see the actual path we just wrote
+      #             NOTEBOOK_PATH="notebooks/stock-lstm-forecast.ipynb"
+      #             echo "NOTEBOOK_PATH=$NOTEBOOK_PATH" >> "$GITHUB_ENV"
+      #           fi
+      #           echo "Final notebook path to execute: ${NOTEBOOK_PATH}"
+      #           ls -la "${NOTEBOOK_PATH}"
+
+      #       import nbformat as nbf, os
+      #       nb = nbf.v4.new_notebook()
+      #       nb.cells = [
+      #           nbf.v4.new_markdown_cell("# CI Stub Notebook"),
+      #           nbf.v4.new_code_cell("import os, sys; print('Hello from CI stub. Python:', sys.version)"),
+      #           nbf.v4.new_code_cell("print('CI:', os.getenv('CI'), 'SKIP_DL:', os.getenv('SKIP_DL'))")
+      #       ]
+      #       os.makedirs(os.path.dirname("notebooks"), exist_ok=True)
+      #       with open("notebooks/stock-lstm-forecast.ipynb", "w", encoding="utf-8") as f:
+      #           nbf.write(nb, f)
+      #       print("Stub notebook written to notebooks/stock-lstm-forecast.ipynb")
+      #       PY
+      #                 fi
+      #                 echo "Final notebook path to execute:"
+      #                 ls -la "${NOTEBOOK_PATH}"
+
+      #             - name: Ensure output dir
+      #               run: mkdir -p "$OUTPUT_DIR"
+
+      #             - name: Execute notebook with papermill (always writes output)
+      #                     continue-on-error: true
+      #                     run: |
+      #                       papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
+      #                       echo "Executed notebook written to ${OUTPUT_DIR}/${OUTPUT_NAME}"
+
+      #             - name: Show tree after run (debug)
+      #               run: |
+      #                 echo "artifacts/:"
+      #                 ls -la "$OUTPUT_DIR" || true
+      #                 echo "Find any *.ipynb in artifacts:"
+      #                 find "$OUTPUT_DIR" -name "*.ipynb" -print || true
+
+      #             - name: Upload executed notebook
+      #               uses: actions/upload-artifact@v4
+      #               with:
+      #                 name: executed-notebook
+      #                 path: ${{ env.OUTPUT_DIR }}/${{ env.OUTPUT_NAME }}
+      #                 if-no-files-found: error
+
       - name: Ensure notebook exists (create stub if missing)
         shell: bash
         run: |
@@ -76,73 +144,39 @@ jobs:
             echo "Found notebook at ${NOTEBOOK_PATH}"
           else
             echo "Notebook not found at ${NOTEBOOK_PATH} — creating a stub so CI can proceed."
-            python - <<'PYCODE'
-            import nbformat as nbf, os, sys
-            nb = nbf.v4.new_notebook()
-            nb.cells = [
-                nbf.v4.new_markdown_cell("# CI Stub Notebook"),
-                nbf.v4.new_code_cell("import os, sys; print('Hello from CI stub. Python:', sys.version)"),
-                nbf.v4.new_code_cell("print('CI:', os.getenv('CI'), 'SKIP_DL:', os.getenv('SKIP_DL'))")
-            ]
-            os.makedirs("notebooks", exist_ok=True)
-            with open("notebooks/stock-lstm-forecast.ipynb", "w", encoding="utf-8") as f:
-                nbf.write(nb, f)
-            print("Stub notebook written to notebooks/stock-lstm-forecast.ipynb")
-            PYCODE
-                  # Ensure downstream steps see the actual path we just wrote
+            python -c "import nbformat as nbf, os, sys; \
+            nb = nbf.v4.new_notebook(); \
+            nb.cells = [ \
+              nbf.v4.new_markdown_cell('# CI Stub Notebook'), \
+              nbf.v4.new_code_cell(\"import os, sys; print('Hello from CI stub. Python:', sys.version)\"), \
+              nbf.v4.new_code_cell(\"print('CI:', os.getenv('CI'), 'SKIP_DL:', os.getenv('SKIP_DL'))\") \
+            ]; \
+            os.makedirs('notebooks', exist_ok=True); \
+            with open('notebooks/stock-lstm-forecast.ipynb', 'w', encoding='utf-8') as f: nbf.write(nb, f); \
+            print('Stub notebook written to notebooks/stock-lstm-forecast.ipynb')"
                   NOTEBOOK_PATH="notebooks/stock-lstm-forecast.ipynb"
                   echo "NOTEBOOK_PATH=$NOTEBOOK_PATH" >> "$GITHUB_ENV"
                 fi
                 echo "Final notebook path to execute: ${NOTEBOOK_PATH}"
-                ls -la "${NOTEBOOK_PATH}"
+          ls -la "${NOTEBOOK_PATH}"
+      
+      - name: Execute notebook with papermill (always writes output)
+        continue-on-error: true
+        run: |
+          mkdir -p "${OUTPUT_DIR}"
+          papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
+          echo "Executed notebook written to ${OUTPUT_DIR}/${OUTPUT_NAME}"
 
-            import nbformat as nbf, os
-            nb = nbf.v4.new_notebook()
-            nb.cells = [
-                nbf.v4.new_markdown_cell("# CI Stub Notebook"),
-                nbf.v4.new_code_cell("import os, sys; print('Hello from CI stub. Python:', sys.version)"),
-                nbf.v4.new_code_cell("print('CI:', os.getenv('CI'), 'SKIP_DL:', os.getenv('SKIP_DL'))")
-            ]
-            os.makedirs(os.path.dirname("notebooks"), exist_ok=True)
-            with open("notebooks/stock-lstm-forecast.ipynb", "w", encoding="utf-8") as f:
-                nbf.write(nb, f)
-            print("Stub notebook written to notebooks/stock-lstm-forecast.ipynb")
-            PY
-                      fi
-                      echo "Final notebook path to execute:"
-                      ls -la "${NOTEBOOK_PATH}"
-
-                  - name: Ensure output dir
-                    run: mkdir -p "$OUTPUT_DIR"
-
-                  - name: Execute notebook with papermill (always writes output)
-                          continue-on-error: true
-                          run: |
-                            papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
-                            echo "Executed notebook written to ${OUTPUT_DIR}/${OUTPUT_NAME}"
-
-                  - name: Show tree after run (debug)
-                    run: |
-                      echo "artifacts/:"
-                      ls -la "$OUTPUT_DIR" || true
-                      echo "Find any *.ipynb in artifacts:"
-                      find "$OUTPUT_DIR" -name "*.ipynb" -print || true
-
-                  - name: Upload executed notebook
-                    uses: actions/upload-artifact@v4
-                    with:
-                      name: executed-notebook
-                      path: ${{ env.OUTPUT_DIR }}/${{ env.OUTPUT_NAME }}
-                      if-no-files-found: error
       - name: Upload executed notebook + outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: outputs
           path: |
-            artifacts/*.ipynb
+            ${OUTPUT_DIR}/*.ipynb
             notebooks/metrics/*.csv
             notebooks/images/*.png
             metrics/*.csv
             images/*.png
           if-no-files-found: warn
+
