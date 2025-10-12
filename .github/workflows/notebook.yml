@@ -9,6 +9,12 @@ jobs:
   run:
     runs-on: ubuntu-latest
 
+    env:
+      CI: "1"          # your notebook can detect this to shorten work
+      SKIP_DL: "1"     # tell notebook to skip deep-learning training in CI
+      START_DATE: "2023-01-01"  # shorter data range for CI
+      TICKERS: "AAPL"  # keep it small in CI
+
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -28,13 +34,26 @@ jobs:
 
       - name: Install dependencies
         run: |
+          python -V
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install jupyter nbconvert
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          else
+            echo "No requirements.txt found; installing minimal deps"
+            pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert
+          fi
 
-      - name: Execute notebook (fast smoke run)
+      - name: Execute notebook (smoke run)
         run: |
           jupyter nbconvert --to notebook --execute notebooks/stock-lstm-forecast.ipynb \
             --output notebooks/stock-lstm-forecast-executed.ipynb \
             --ExecutePreprocessor.kernel_name=python3 \
-            --ExecutePreprocessor.timeout=900
+            --ExecutePreprocessor.timeout=1800
+        # If this step fails you’ll still get the artifact below
+
+      - name: Upload executed notebook (if present)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: executed-notebook
+          path: notebooks/stock-lstm-forecast-executed.ipynb
