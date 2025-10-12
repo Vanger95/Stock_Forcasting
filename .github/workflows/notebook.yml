@@ -164,8 +164,14 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "${OUTPUT_DIR}"
-          papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
+          papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3
           echo "Executed notebook written to ${OUTPUT_DIR}/${OUTPUT_NAME}"
+
+      - name: Verify papermill install
+        run: |
+          python -c "import papermill, sys; print('papermill', papermill.__version__); print(sys.version)"
+
+
 
       - name: Upload executed notebook + outputs
         if: always()
