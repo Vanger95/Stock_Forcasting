@@ -124,3 +124,15 @@ jobs:
                       name: executed-notebook
                       path: ${{ env.OUTPUT_DIR }}/${{ env.OUTPUT_NAME }}
                       if-no-files-found: error
+      - name: Upload executed notebook + outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: outputs
+          path: |
+            artifacts/*.ipynb
+            notebooks/metrics/*.csv
+            notebooks/images/*.png
+            metrics/*.csv
+            images/*.png
+          if-no-files-found: warn
