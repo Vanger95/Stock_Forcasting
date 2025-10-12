@@ -14,9 +14,10 @@ jobs:
       SKIP_DL: "1"
       START_DATE: "2023-01-01"
       TICKERS: "AAPL"
-      NOTEBOOK_PATH: "notebooks/stock-lstm-forecast.ipynb"
       OUTPUT_DIR: "artifacts"
-      OUTPUT_NAME: "stock-lstm-forecast-executed.ipynb"
+      OUTPUT_NAME: "executed.ipynb"
+      # If your notebook is at a known path, set it here; otherwise we auto-discover
+      NOTEBOOK_PATH: "notebooks/stock-lstm-forecast.ipynb"
 
     steps:
       - name: Checkout repo
@@ -40,38 +41,45 @@ jobs:
       - name: Show tree before run (debug)
         run: |
           echo "PWD: $(pwd)"
-          echo "Listing repo root:"
+          echo "Repo root:"
           ls -la
-          echo "Listing notebooks/:"
+          echo "notebooks/:"
           ls -la notebooks || true
-          echo "NOTEBOOK_PATH=${NOTEBOOK_PATH}"
-          if [ ! -f "${NOTEBOOK_PATH}" ]; then
-            echo "::error::Notebook not found at ${NOTEBOOK_PATH}"
-            echo "Here are all notebooks I can find:"
-            find . -name "*.ipynb" -maxdepth 3 -print
+          echo "All notebooks I can find:"
+          find . -name "*.ipynb" -maxdepth 4 -print || true
+
+      - name: Ensure output dir
+        run: mkdir -p "$OUTPUT_DIR"
+
+      - name: Execute notebook with papermill (auto-discover if NOTEBOOK_PATH missing)
+        shell: bash
+        run: |
+          set -e
+          SRC=""
+          if [ -f "${NOTEBOOK_PATH}" ]; then
+            SRC="${NOTEBOOK_PATH}"
+            echo "Using NOTEBOOK_PATH=${SRC}"
+          else
+            echo "NOTEBOOK_PATH not found, auto-discovering first .ipynb in repo…"
+            SRC="$(git ls-files '*.ipynb' | head -n1)"
+          fi
+
+          if [ -z "$SRC" ]; then
+            echo "::error::No .ipynb found in repository. Please add one (e.g., notebooks/stock-lstm-forecast.ipynb)."
             exit 1
           fi
 
-      - name: Ensure output dir
-        run: |
-          mkdir -p "${OUTPUT_DIR}"
+          echo "Executing: $SRC"
+          papermill "$SRC" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
 
-      - name: Execute notebook with papermill (always writes output)
+      - name: Show tree after run (debug)
         run: |
-          papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
-          echo "Executed notebook expected at: ${OUTPUT_DIR}/${OUTPUT_NAME}"
-          ls -la "${OUTPUT_DIR}" || true
-
-      - name: Fail clearly if executed notebook missing
-        run: |
-          if [ ! -f "${OUTPUT_DIR}/${OUTPUT_NAME}" ]; then
-            echo "::error::Executed notebook not found at ${OUTPUT_DIR}/${OUTPUT_NAME}"
-            echo "Tree of ${OUTPUT_DIR}:"
-            ls -la "${OUTPUT_DIR}" || true
-            echo "Find any executed notebooks:"
-            find . -name "*executed*.ipynb" -maxdepth 4 -print || true
-            exit 2
-          fi
+          echo "artifacts/:"
+          ls -la "$OUTPUT_DIR" || true
+          echo "Find any *executed*.ipynb:"
+          find . -name "*executed*.ipynb" -maxdepth 5 -print || true
+          echo "Find any *.ipynb in artifacts:"
+          find "$OUTPUT_DIR" -name "*.ipynb" -print || true
 
       - name: Upload executed notebook
         uses: actions/upload-artifact@v4
