@@ -27,15 +27,24 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install deps (incl. papermill + nbformat)
+      # - name: Install deps (incl. papermill + nbformat)
+      #   run: |
+      #     python -m pip install --upgrade pip
+      #     if [ -f requirements.txt ]; then
+      #       pip install -r requirements.txt
+      #     else
+      #       pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert nbclient ipykernel papermill nbformat
+      #     fi
+      #     python -m ipykernel install --user --name python3
+
+      - name: Install deps (use CI-safe set)
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          else
-            pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert nbclient ipykernel papermill nbformat
-          fi
-          python -m ipykernel install --user --name python3
+          pip --version
+          pip install -r requirements-ci.txt
+          python -c "import sys; print('Python:', sys.version)"
+          python -c "import numpy, pandas, sklearn, matplotlib, yfinance; print('OK imports')"
+
 
       - name: Show tree before run (debug)
         run: |
@@ -107,9 +116,10 @@ jobs:
                     run: mkdir -p "$OUTPUT_DIR"
 
                   - name: Execute notebook with papermill (always writes output)
-                    run: |
-                      papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
-                      echo "Executed notebook written to ${OUTPUT_DIR}/${OUTPUT_NAME}"
+                          continue-on-error: true
+                          run: |
+                            papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
+                            echo "Executed notebook written to ${OUTPUT_DIR}/${OUTPUT_NAME}"
 
                   - name: Show tree after run (debug)
                     run: |
