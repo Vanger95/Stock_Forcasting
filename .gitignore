@@ -12,3 +12,8 @@ data/
 *.h5
 *.hdf5
 *.keras
+!metrics/
+!metrics/*.csv
+!images/
+!images/*.png
+
