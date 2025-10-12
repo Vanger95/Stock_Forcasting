@@ -27,50 +27,55 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install deps
+      - name: Install deps (incl. papermill)
         run: |
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           else
-            pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert nbclient ipykernel
+            pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert nbclient ipykernel papermill
           fi
           python -m ipykernel install --user --name python3
 
       - name: Show tree before run (debug)
         run: |
-          pwd
+          echo "PWD: $(pwd)"
+          echo "Listing repo root:"
           ls -la
+          echo "Listing notebooks/:"
           ls -la notebooks || true
+          echo "NOTEBOOK_PATH=${NOTEBOOK_PATH}"
+          if [ ! -f "${NOTEBOOK_PATH}" ]; then
+            echo "::error::Notebook not found at ${NOTEBOOK_PATH}"
+            echo "Here are all notebooks I can find:"
+            find . -name "*.ipynb" -maxdepth 3 -print
+            exit 1
+          fi
 
       - name: Ensure output dir
         run: |
-          mkdir -p "$OUTPUT_DIR"
+          mkdir -p "${OUTPUT_DIR}"
 
-      - name: Execute notebook with nbconvert
+      - name: Execute notebook with papermill (always writes output)
         run: |
-          jupyter nbconvert \
-            --to notebook \
-            --execute "$NOTEBOOK_PATH" \
-            --output "$OUTPUT_NAME" \
-            --output-dir "$OUTPUT_DIR" \
-            --ExecutePreprocessor.kernel_name=python3 \
-            --ExecutePreprocessor.timeout=1800 \
-            --ExecutePreprocessor.allow_errors=True
+          papermill "${NOTEBOOK_PATH}" "${OUTPUT_DIR}/${OUTPUT_NAME}" -k python3 --allow-errors
+          echo "Executed notebook expected at: ${OUTPUT_DIR}/${OUTPUT_NAME}"
+          ls -la "${OUTPUT_DIR}" || true
 
-      - name: Show tree after run (debug)
+      - name: Fail clearly if executed notebook missing
         run: |
-          echo "=== workspace ==="
-          ls -la
-          echo "=== artifacts ==="
-          ls -la "$OUTPUT_DIR" || true
-          echo "=== find executed notebooks ==="
-          find . -name "*executed*.ipynb" -maxdepth 3 -print
+          if [ ! -f "${OUTPUT_DIR}/${OUTPUT_NAME}" ]; then
+            echo "::error::Executed notebook not found at ${OUTPUT_DIR}/${OUTPUT_NAME}"
+            echo "Tree of ${OUTPUT_DIR}:"
+            ls -la "${OUTPUT_DIR}" || true
+            echo "Find any executed notebooks:"
+            find . -name "*executed*.ipynb" -maxdepth 4 -print || true
+            exit 2
+          fi
 
       - name: Upload executed notebook
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: executed-notebook
-          path: ${{ env.OUTPUT_DIR }}/*.ipynb
-          if-no-files-found: warn
+          path: ${{ env.OUTPUT_DIR }}/${{ env.OUTPUT_NAME }}
+          if-no-files-found: error
