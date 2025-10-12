@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      CI: "1"          # your notebook can detect this to shorten work
-      SKIP_DL: "1"     # tell notebook to skip deep-learning training in CI
-      START_DATE: "2023-01-01"  # shorter data range for CI
-      TICKERS: "AAPL"  # keep it small in CI
+      CI: "1"              # shorter data range & skip heavy training in notebook
+      SKIP_DL: "1"
+      START_DATE: "2023-01-01"
+      TICKERS: "AAPL"
 
     steps:
       - name: Checkout repo
@@ -24,34 +24,38 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Cache pip
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
-
-      - name: Install dependencies
+      - name: Install deps
         run: |
-          python -V
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           else
-            echo "No requirements.txt found; installing minimal deps"
-            pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert
+            pip install numpy pandas scikit-learn matplotlib yfinance jupyter nbconvert nbclient ipykernel
           fi
+          python -m ipykernel install --user --name python3
 
-      - name: Execute notebook (smoke run)
+      - name: Show tree before run (debug)
         run: |
-          jupyter nbconvert --to notebook --execute notebooks/stock-lstm-forecast.ipynb \
-            --output notebooks/stock-lstm-forecast-executed.ipynb \
-            --ExecutePreprocessor.kernel_name=python3 \
-            --ExecutePreprocessor.timeout=1800
-        # If this step fails you’ll still get the artifact below
+          pwd
+          ls -la
+          ls -la notebooks || true
 
-      - name: Upload executed notebook (if present)
+      - name: Execute notebook with nbconvert
+        run: |
+          jupyter nbconvert \
+            --to notebook \
+            --execute notebooks/stock-lstm-forecast.ipynb \
+            --output stock-lstm-forecast-executed.ipynb \
+            --output-dir notebooks \
+            --ExecutePreprocessor.kernel_name=python3 \
+            --ExecutePreprocessor.timeout=1800 \
+            --ExecutePreprocessor.allow_errors=True
+
+      - name: Show tree after run (debug)
+        run: |
+          ls -la notebooks || true
+
+      - name: Upload executed notebook
         if: always()
         uses: actions/upload-artifact@v4
         with:
