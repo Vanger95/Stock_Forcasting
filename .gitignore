@@ -14,6 +14,8 @@ data/
 *.keras
 !metrics/
 !metrics/*.csv
+!notebooks/images/
+!notebooks/images/*.png
 !images/
 !images/*.png
 
