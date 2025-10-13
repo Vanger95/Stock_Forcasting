@@ -40,3 +40,21 @@ We ran a walk-forward eval (no leakage) with baselines and sequence models.
 <img src="images/mae_1d_models.png"  width="480" />
 
 The CSV with exact numbers is in `metrics/returns_1d_summary.csv`.
+
+## Results
+
+**1-day horizon (returns)**  
+Artifacts:
+- `notebooks/metrics/returns_1d_compare_context.csv`
+- `notebooks/images/rmse_folds_gru_ctx.png`
+- `notebooks/images/mae_folds_gru_ctx.png`
+
+**5-day horizon (returns)**  
+Artifacts:
+- `notebooks/metrics/returns_5d_compare_context.csv`
+- `notebooks/images/rmse_folds_ctx_5d.png`
+- `notebooks/images/mae_folds_ctx_5d.png`
+
+**Takeaway:** 1-day is baseline-heavy; 5-day lets tree models edge ahead.  
+Reference: Fares Sayah’s Kaggle LSTM notebook.
+
